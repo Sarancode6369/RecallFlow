@@ -1,258 +1,171 @@
-# RecallFlow & MIMO — System Architecture & Design Document
+# RecallFlow + MIMO — Simple System Design
 
-> **RecallFlow** is an intelligent conversational research agent featuring persistent memory, live web search verification, and **MIMO**—an interactive robotic AI companion capable of 360-degree head rotation, autonomous mouse tracking, walking kinematics, and bilingual voice interaction (English & Tamil).
+A clear and simple guide to how **RecallFlow** (AI Research Assistant) and **MIMO** (Interactive Robot Mascot) work.
 
 ---
 
-## 1. Executive Summary & Core Concept
+## 1. What is this project?
 
-RecallFlow addresses the two biggest weaknesses of generic LLM chatbots:
-1. **Lack of Grounded, Timely Knowledge**: It utilizes **Tavily Live Search API** as its single external tool, strictly invoked via LLM function calling when real-time, dated, or research-level facts are required. Citations and sources are strictly extracted from real search results without fabrication.
-2. **Ephemeral Context**: It persists conversations and structured memories into an indexed SQLite database, enabling cross-session recollection (e.g., *"What did I ask you yesterday?"*, *"Continue our discussion on neural networks"*).
+RecallFlow is an AI research assistant with two superpowers:
+1. **Live Web Search**: Uses Tavily API to get real, updated facts and citations (no hallucinated URLs or fake papers).
+2. **Persistent Memory**: Saves your chats and remembers past topics (e.g., *"What did we discuss about Python yesterday?"*).
 
-Fronting the application is **MIMO**, an SVG-based interactive companion that reacts physically to user actions through smooth `requestAnimationFrame` kinematics, tracking the cursor, walking across its stage, expressing AI states, and speaking with bilingual speech synthesis.
+On top of the chat is **MIMO**, an animated robot companion that:
+- Turns its head and eyes to follow your mouse.
+- Walks toward your mouse across the screen.
+- Speaks in both **English** and **Tamil** (தமிழ்).
+- Shows live robot expressions (thinking, searching, happy, speaking, etc.).
+
+---
+
+## 2. High-Level Architecture
 
 ```mermaid
-graph TD
-    User([User / Browser]) <-->|HTTP / SSE Streaming| API[FastAPI Application Layer]
-    User <-->|Pointer & Audio Events| MIMO[MIMO Interactive Engine]
+flowchart TD
+    User([User]) <--> Frontend[React + Vite Frontend]
+    Frontend <--> Backend[FastAPI Python Backend]
     
-    subgraph Backend Core
-        API --> Orchestrator[Agent Orchestrator]
-        Orchestrator <--> Memory[Memory Retriever & Store]
-        Orchestrator <--> LLM[Groq LLM Provider Multi-Model Fallback]
-        Orchestrator <--> Search[Tavily Search Tool]
-        Memory <--> DB[(SQLite Persistent Storage)]
+    subgraph Backend Services
+        Backend <--> Groq[Groq AI LLM]
+        Backend <--> Tavily[Tavily Web Search]
+        Backend <--> SQLite[(SQLite Database)]
     end
 ```
 
 ---
 
-## 2. Technology Stack
+## 3. Tech Stack
 
-| Layer | Technology | Key Libraries / Frameworks |
-| :--- | :--- | :--- |
-| **Frontend UI** | React 19, Vite 8, JavaScript | `zustand` (State), `react-markdown`, `remark-gfm`, `date-fns` |
-| **Animation Engine** | Vanilla SVG + Web Animations API | `requestAnimationFrame` lerp interpolation, CSS keyframes |
-| **Speech & Audio** | Browser Web Speech API | `SpeechSynthesis` (Bilingual EN/TA), `SpeechRecognition` |
-| **Backend API** | Python 3.13, FastAPI | `pydantic`, `pydantic-settings`, `starlette` SSE streaming |
-| **AI Inference** | Groq API (OpenAI Compatible) | Multi-model fallback: `openai/gpt-oss-120b`, `qwen/qwen3.8-27b`, `openai/gpt-oss-20b` |
-| **Web Search Tool**| Tavily Search API | Contextual snippets, real URL extraction, publication dates |
-| **Database** | SQLite 3 via SQLAlchemy | ACID transactions, cascade deletions, timestamp indexing |
+- **Frontend**: React 19, Vite, Vanilla SVG & CSS Animations.
+- **Backend**: Python 3.13, FastAPI, SQLAlchemy, Pydantic.
+- **AI / LLM**: Groq API (`openai/gpt-oss-120b` with fallbacks).
+- **Web Search**: Tavily Search API.
+- **Database**: SQLite (`recallflow.db`).
+- **Voice / TTS**: Web Speech API (English & Tamil).
 
 ---
 
-## 3. Interactive MIMO Companion Architecture
+## 4. MIMO Robot Features
 
-MIMO is rendered as a vector SVG entity driven entirely by hardware-accelerated direct DOM manipulation without triggering React component re-renders.
+### A. Mouse & Eye Tracking
+- **360° Head Turn**: As you move your mouse, MIMO's head smoothly rotates towards the cursor using `requestAnimationFrame`.
+- **Pupil Following**: MIMO’s pupils and eye highlights move in the direction of your cursor.
+- **Natural Blinking**: Blinks automatically every 3 to 5 seconds.
 
-```mermaid
-flowchart LR
-    Mouse[Pointer / Touch Event] -->|Raw Coordinates| CoordHandler[handlePointerMove]
-    CoordHandler -->|Clamped Parent Bounds| TargetRef[targetPosRef / eyeCoordsRef]
-    TargetRef -->|60fps RAF Loop| Kinematics[Kinematics & Lerp Engine]
-    Kinematics -->|translate3d| Wrapper[Position Wrapper]
-    Kinematics -->|scaleX -1 / 1| BodyFlip[Body Orientation]
-    Kinematics -->|harmonic sin| Limbs[Leg & Arm Swing]
-    Kinematics -->|rotate / translate| HeadEyes[Head Rotation & Pupil Drift]
-```
+### B. Walking Animation
+- When the mouse moves away, MIMO turns to face that direction (`left` or `right`).
+- MIMO walks towards your mouse: legs swing back and forth, arms swing opposite, and the body bobs gently.
+- Stops cleanly when it reaches your cursor and stays inside the top header boundary.
 
-### 3.1 Kinematics & Tracking Mechanics
+### C. Robot States & Expressions
 
-1. **360° Visual Head Rotation**:
-   - The head group (`#headGroupRef`) rotates around the neck pivot $(80, 110)$.
-   - Head rotation angle: $\theta = \Delta X_{\text{normalized}} \times 9.0^\circ$.
-   - Horizontal and vertical head translation: $\Delta X \times 5.0\text{px}$, $\Delta Y \times 3.5\text{px}$.
-   - Damping factor: Smooth exponential linear interpolation ($\text{lerp} = 0.08$) creates organic, lifelike responsiveness.
-
-2. **Visor & Pupil Tracking**:
-   - Both pupils (`#leftEyeRef`, `#rightEyeRef`) shift within the dark visor ellipse up to $\pm 7.0\text{px}$ horizontally and $\pm 5.0\text{px}$ vertically.
-   - Dual catchlights track at an $85\%$ offset ratio, producing natural depth and parallax.
-
-3. **Autonomous Walking & Cursor Following**:
-   - When the cursor moves beyond the walking threshold ($> 18\text{px}$ distance), MIMO activates the walk cycle.
-   - **Body Direction**: If moving right, $\text{scaleX}(1)$; if moving left, $\text{scaleX}(-1)$ with translation compensation.
-   - **Harmonic Limb Swing**:
-     $$\theta_{\text{left leg}} = \sin(\phi) \times 22^\circ, \quad \theta_{\text{right leg}} = -\sin(\phi) \times 22^\circ$$
-     $$\theta_{\text{left arm}} = -\sin(\phi) \times 18^\circ - 15^\circ, \quad \theta_{\text{right arm}} = \sin(\phi) \times 18^\circ + 15^\circ$$
-   - **Boundary Containment**: Position is strictly clamped inside the `.chat-window__mimo-area` parent container with safe margins ($20\text{px}$).
-
-4. **Idle Behaviors & Blinking**:
-   - Random natural blinking loop occurs every $2.5\text{s} - 5.5\text{s}$ with a $130\text{ms}$ slit duration.
-   - After $3.0\text{s}$ of mouse inactivity, subtle sinusoidal micro-drifts engage ($\sin(t \times 0.8) \times 0.18$).
-
-### 3.2 State Machine & Visual Expressions
-
-| State | Visor Eyes | Mouth | Aura Glow | Status Badge |
-| :--- | :--- | :--- | :--- | :--- |
-| `idle` | Happy open curved | Gentle curve | `#4f8ef7` (Cyan Blue) | *"Ready to research"* |
-| `walking`| Focused open | Cheerful smile | `#4f8ef7` (Cyan Blue) | *"Exploring..."* |
-| `listening`| Wide curious | Small circular open | `#4ade80` (Green) | *"Listening to you..."* |
-| `typing` | Focused slit | Straight line | `#7c5cbf` (Purple) | *"Watching you type..."* |
-| `thinking`| Asymmetrical squint | Wavy "hmm" curve | `#fbbf24` (Amber Gold) | *"Analyzing & reasoning..."* |
-| `searching`| Circular radar scan | Content smile | `#38bdf8` (Sky Blue) | *"Searching Tavily Live Web..."* |
-| `speaking` | Happy arc | Pulsing ellipse | `#4f8ef7` (Cyan Blue) | *"Responding..."* |
-| `happy` | Squinting wedges | Wide smile | `#4ade80` (Neon Emerald) | *"Research verified & cited!"* |
-| `error` | Downward sad arc | Worried downward | `#f87171` (Coral Red) | *"Notice: Attention needed"* |
+| State | Eyes | Glow Color | When it happens |
+| :--- | :--- | :--- | :--- |
+| **Idle / Ready** | Happy curves | Blue (`#4f8ef7`) | Waiting for user input |
+| **Typing** | Focused lines | Purple (`#7c5cbf`) | User is typing in the box |
+| **Listening** | Wide round | Green (`#4ade80`) | Mic button is active |
+| **Searching** | Radar scan | Cyan (`#38bdf8`) | Tavily web search is running |
+| **Thinking** | Wondering squint | Yellow (`#fbbf24`) | AI is reasoning |
+| **Speaking** | Talking mouth | Blue (`#4f8ef7`) | Voice is reading answer |
+| **Happy** | Star squint | Green (`#4ade80`) | Search & citation completed |
+| **Error** | Sad eyes | Red (`#f87171`) | Network or API issue |
 
 ---
 
-## 4. Bilingual Speech & Voice Interaction (English & Tamil)
+## 5. Tamil & English Voice Support
 
-The voice system in `useSpeech.js` provides automatic voice detection, utterance cleanup, and language switching.
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant UI as InputBar
-    participant Speech as useSpeech Hook
-    participant Synth as window.speechSynthesis
-    
-    User->>UI: Clicks Language Toggle (EN -> தமிழ் -> AUTO)
-    UI->>Speech: setLanguage('ta')
-    User->>UI: Submits Query / Receives AI Answer
-    UI->>Speech: speak(responseText)
-    Speech->>Speech: stripMarkdown(text)
-    Speech->>Speech: Check Unicode Range [\u0B80-\u0BFF]
-    alt Tamil Voice Available
-        Speech->>Synth: SpeechSynthesisUtterance with voice='ta-IN'
-    else Fallback Needed
-        Speech->>Synth: Fallback to en-US with console warning
-    end
-    Synth-->>User: Plays Audio Response
-```
-
-- **Tamil Unicode Range**: `[\u0B80-\u0BFF]` is scanned to differentiate Tamil script from Latin characters automatically in `AUTO` mode.
-- **Voice Fallback**: If the client OS lacks an installed Tamil TTS voice package, it falls back gracefully to standard English voices without throwing exceptions.
-- **Markdown Stripping**: Removes headers, bolding, URLs, and code blocks before feeding raw plain text to the speech synthesizer.
+- **Language Button**: A one-click toggle in the chat box (`EN` / `தமிழ்` / `AUTO`).
+- **Auto-Detection**: Automatically detects Tamil letters (`[\u0B80-\u0BFF]`).
+- **Tamil TTS**: Uses Tamil system voice (`ta-IN`) when available.
+- **Graceful Fallback**: If the computer doesn't have a Tamil voice installed, it falls back to English without crashing.
 
 ---
 
-## 5. Agent Orchestration & Grounding Pipeline
-
-The backend orchestrator implements a multi-turn agentic loop designed to prevent tool hallucinations and infinite loops.
+## 6. How the AI Works (Agent Workflow)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Client as Frontend
-    participant API as /api/chat/stream
-    participant Orch as Orchestrator
-    participant Mem as Memory Retriever
-    participant LLM as Groq LLM Provider
-    participant Tool as Tavily Web Search
-    participant DB as SQLite Database
+    actor User
+    participant App as Frontend
+    participant Agent as FastAPI Backend
+    participant Tavily as Tavily Search
+    participant Groq as Groq LLM
 
-    Client->>API: POST Message {content, conversation_id}
-    API->>Orch: process_message()
-    Orch->>DB: Load Recent Context (last 10 msgs)
-    Orch->>Mem: Retrieve Relevant Historical Memories
-    Orch->>LLM: Send Context + Memories + Tool Schema
+    User->>App: Types question ("Search latest AI papers")
+    App->>Agent: Send message
+    Agent->>Agent: Check SQLite memory for past context
+    Agent->>Groq: Ask LLM (with web_search tool enabled)
     
-    alt LLM decides Web Search is required
-        LLM-->>Orch: Tool Call: web_search(query)
-        Orch->>Tool: execute_search(query)
-        Tool-->>Orch: Search Results (Snippets, URLs, Dates)
-        Orch->>Orch: Sanitize message history (convert SDK objects)
-        Orch->>LLM: Send Tool Output
-        LLM-->>Orch: Grounded Answer with Citations
-    else No search needed
-        LLM-->>Orch: Direct Grounded Answer
+    alt Needs external / recent facts?
+        Groq->>Agent: Call tool: web_search(query)
+        Agent->>Tavily: Search live web
+        Tavily-->>Agent: Real links, snippets, publication dates
+        Agent->>Groq: Return search data to LLM
+        Groq-->>Agent: Final grounded response with citations
+    else General explanation?
+        Groq-->>Agent: Direct answer without search
     end
 
-    Orch->>DB: Save User & Assistant Messages
-    Orch->>DB: Save Memory Records
-    Orch-->>Client: Stream SSE Tokens & Sources JSON
+    Agent->>Agent: Save conversation & memories in SQLite
+    Agent-->>App: Stream response + show clickable sources
+    App-->>User: MIMO speaks and celebrates!
 ```
 
-### 5.1 Groq Model Fallback Chain
-Due to Groq API availability variations across accounts, `GroqProvider` implements an automatic failover sequence:
-1. Primary: `openai/gpt-oss-120b` (robust tool calling and grounding).
-2. Fallback 1: `qwen/qwen3.8-27b` (high reasoning capability).
-3. Fallback 2: `openai/gpt-oss-20b` (fast lightweight fallback).
+---
 
-### 5.2 Tool Call Sanitization
-When Groq returns a `ChatCompletionMessage` with `tool_calls`, passing raw SDK objects back in subsequent turns triggers `TypeError: 'NoneType' object is not subscriptable`. RecallFlow converts all messages into normalized dictionaries with `role`, `content` (coerced to `""` if `None`), and clean `tool_calls` structures.
+## 7. Database Design (SQLite)
+
+### Tables
+
+1. **`conversations`**:
+   - `id` (Text, Primary Key)
+   - `title` (Text)
+   - `created_at`, `updated_at` (Timestamps in UTC)
+
+2. **`messages`**:
+   - `id` (Text, Primary Key)
+   - `conversation_id` (Foreign Key $\to$ conversations)
+   - `role` (`user` or `assistant`)
+   - `content` (Message text)
+   - `sources` (JSON array of search links)
+   - `created_at` (Timestamp in UTC)
+
+3. **`memories`**:
+   - `id` (Text, Primary Key)
+   - `conversation_id`, `message_id`
+   - `content` (Extracted fact or summary)
+   - `keywords` (Key topics for fast lookup)
 
 ---
 
-## 6. Database Schema & Memory Retrieval
+## 8. Main API Endpoints
 
-### 6.1 Database Schema (SQLite)
+- `POST /api/chat`: Send message, get complete answer + sources.
+- `POST /api/chat/stream`: Stream answer in real-time with status updates.
+- `GET /api/conversations`: Get list of previous chat sessions.
+- `DELETE /api/conversations/{id}`: Delete a chat and its messages.
+- `GET /api/memory`: View all remembered facts.
+- `GET /api/health`: Check if backend & database are healthy.
 
-```sql
--- Conversations Table
-CREATE TABLE conversations (
-    id TEXT PRIMARY KEY,
-    title TEXT NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+---
 
--- Messages Table
-CREATE TABLE messages (
-    id TEXT PRIMARY KEY,
-    conversation_id TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('user', 'assistant', 'system')),
-    content TEXT NOT NULL,
-    sources JSON,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_messages_conv ON messages(conversation_id);
-CREATE INDEX idx_messages_time ON messages(created_at);
+## 9. How to Run the Project
 
--- Memories Table
-CREATE TABLE memories (
-    id TEXT PRIMARY KEY,
-    conversation_id TEXT,
-    message_id TEXT,
-    content TEXT NOT NULL,
-    keywords TEXT,
-    embedding_hint TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE SET NULL,
-    FOREIGN KEY(message_id) REFERENCES messages(id) ON DELETE CASCADE
-);
-CREATE INDEX idx_memories_keywords ON memories(keywords);
+### Backend
+```bash
+cd backend
+python -m venv venv
+venv\Scripts\activate       # Windows
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
 ```
 
-### 6.2 Relevance Retrieval Logic
-- Memory search extracts keywords from the user prompt (ignoring stop words).
-- Queries the `memories` table using case-insensitive SQL matching across `content` and `keywords`.
-- Returns only relevant past facts, eliminating irrelevant context injection.
-- Timestamps are stored in strict UTC ISO-8601 strings and displayed in the user's localized time.
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
----
-
-## 7. API Specifications
-
-### 7.1 Chat & Streaming
-- `POST /api/chat`: Non-streaming standard endpoint.
-- `POST /api/chat/stream`: Server-Sent Events (SSE) streaming endpoint emitting:
-  - `event: status` — Agent state transitions (`searching`, `thinking`, `generating`).
-  - `event: token` — Incremental tokens.
-  - `event: sources` — Verified web citations array (`title`, `url`, `snippet`, `published_date`).
-  - `event: done` — Completion signal with message and conversation IDs.
-
-### 7.2 Conversations & Memory
-- `GET /api/conversations`: Returns all stored sessions sorted by `updated_at`.
-- `GET /api/conversations/{id}`: Retrieves full message history.
-- `DELETE /api/conversations/{id}`: Deletes conversation and cascades message/memory deletion.
-- `GET /api/memory`: Returns timeline of captured memories.
-- `DELETE /api/memory/{id}`: Removes an individual memory.
-- `GET /api/health`: Health check reporting DB and LLM connectivity status.
-
----
-
-## 8. Accessibility & Performance Guardrails
-
-1. **`prefers-reduced-motion` Compliance**:
-   - The RAF loop detects the `prefers-reduced-motion: reduce` media query.
-   - CSS float, pulse, and bob animations are immediately disabled.
-   - Head rotation, pupil movement, and walking cycles freeze safely into neutral positions.
-2. **Zero Layout Thrashing**:
-   - Per-frame physics modify `.style.transform` directly on DOM element refs.
-   - No React state setters (`useState`) execute inside the animation loop.
-3. **Touch Device Support**:
-   - Touch coordinates from `touchmove` and `touchend` are mapped identically to mouse events, allowing smooth drag-following on mobile and tablet devices.
+Open `http://localhost:5173` in your browser.
