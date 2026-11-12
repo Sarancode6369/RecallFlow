@@ -1,0 +1,363 @@
+/* ==========================================================================
+   MIMO Interactive Robot Mascot Animations
+   ========================================================================== */
+
+/* Position wrapper — MIMO walks inside this via RAF translate */
+.mimo-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* initial center — overridden instantly by RAF */
+  transform: translate(0, 0);
+  z-index: 2;
+  pointer-events: none; /* let clicks pass through to parent */
+}
+
+.mimo-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  user-select: none;
+  position: relative;
+  transition: transform 0.3s ease;
+}
+
+/* Floating & Breathing */
+.mimo-svg {
+  overflow: visible;
+  filter: drop-shadow(0 8px 24px rgba(79, 142, 247, 0.15));
+  transition: filter 0.3s ease;
+}
+
+.mimo-idle .mimo-body-group {
+  animation: mimoBreathe 3.6s ease-in-out infinite alternate;
+  transform-origin: 80px 165px;
+}
+
+.mimo-idle .mimo-svg {
+  animation: mimoFloat 3.8s ease-in-out infinite alternate;
+}
+
+.mimo-thinking .mimo-svg {
+  animation: mimoThinkBob 1.8s ease-in-out infinite;
+}
+
+.mimo-searching .mimo-svg {
+  animation: mimoSearchPulse 1.2s ease-in-out infinite alternate;
+}
+
+.mimo-listening .mimo-svg {
+  animation: mimoListen 0.9s ease-in-out infinite;
+}
+
+.mimo-happy .mimo-svg {
+  animation: mimoHappyBounce 0.5s ease-in-out 3;
+}
+
+.mimo-error .mimo-svg {
+  animation: mimoErrorShake 0.4s ease-in-out 3;
+}
+
+.mimo-speaking .mimo-mouth-speak {
+  animation: mimoSpeakMouth 0.28s ease-in-out infinite alternate;
+  transform-origin: 80px 101px;
+}
+
+.mimo-typing .mimo-svg {
+  animation: mimoTypingSway 2.2s ease-in-out infinite;
+}
+
+/* Keyframes */
+@keyframes mimoFloat {
+  0% {
+    transform: translateY(0px);
+  }
+  100% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes mimoBreathe {
+  0% {
+    transform: scale(1) translateY(0px);
+  }
+  100% {
+    transform: scale(1.015, 1.025) translateY(-1px);
+  }
+}
+
+@keyframes mimoThinkBob {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
+
+@keyframes mimoSearchPulse {
+  0% {
+    transform: scale(1);
+    filter: drop-shadow(0 8px 24px rgba(79, 142, 247, 0.2));
+  }
+  100% {
+    transform: scale(1.02);
+    filter: drop-shadow(0 10px 32px rgba(79, 142, 247, 0.45));
+  }
+}
+
+@keyframes mimoListen {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes mimoHappyBounce {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  40% {
+    transform: translateY(-14px) scale(1.04);
+  }
+  70% {
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes mimoErrorShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px) rotate(-1.5deg);
+  }
+  40% {
+    transform: translateX(6px) rotate(1.5deg);
+  }
+  60% {
+    transform: translateX(-4px) rotate(-1deg);
+  }
+  80% {
+    transform: translateX(4px) rotate(1deg);
+  }
+}
+
+@keyframes mimoSpeakMouth {
+  0% {
+    transform: scaleY(0.7) scaleX(0.9);
+  }
+  100% {
+    transform: scaleY(1.4) scaleX(1.1);
+  }
+}
+
+@keyframes mimoTypingSway {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(1.5deg) translateY(-3px);
+  }
+}
+
+/* Antenna Glowing Pulse */
+.mimo-antenna-ball {
+  animation: antennaGlow 2.4s ease-in-out infinite alternate;
+}
+
+@keyframes antennaGlow {
+  0% {
+    opacity: 0.8;
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+  100% {
+    opacity: 1;
+    filter: drop-shadow(0 0 10px currentColor);
+  }
+}
+
+/* Radar Scan Line across Visor for Searching State */
+.mimo-radar-scan {
+  animation: radarScan 1.6s ease-in-out infinite;
+}
+
+@keyframes radarScan {
+  0% {
+    transform: translateX(-40px);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+/* Thinking Dots */
+.mimo-think-dots circle:nth-child(1) {
+  animation: thinkDot 1s ease-in-out infinite;
+}
+.mimo-think-dots circle:nth-child(2) {
+  animation: thinkDot 1s ease-in-out 0.25s infinite;
+}
+.mimo-think-dots circle:nth-child(3) {
+  animation: thinkDot 1s ease-in-out 0.5s infinite;
+}
+
+@keyframes thinkDot {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+
+/* Audio waves */
+.mimo-listen-waves path {
+  animation: listenWave 1s ease-in-out infinite;
+}
+.mimo-speak-waves path {
+  animation: speakWave 0.6s ease-in-out infinite;
+}
+
+@keyframes listenWave {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scaleX(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.15);
+  }
+}
+
+@keyframes speakWave {
+  0%, 100% {
+    opacity: 0.4;
+    transform: scaleX(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.2);
+  }
+}
+
+/* Golden Sparkles */
+.mimo-sparkles {
+  animation: sparkleTwinkle 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes sparkleTwinkle {
+  0% {
+    opacity: 0.5;
+    transform: scale(0.9) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.15) rotate(12deg);
+  }
+}
+
+/* Ground Glow */
+.mimo-ground-glow {
+  animation: groundGlowPulse 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes groundGlowPulse {
+  0% {
+    opacity: 0.2;
+    rx: 38;
+  }
+  100% {
+    opacity: 0.4;
+    rx: 52;
+  }
+}
+
+/* Status Label */
+.mimo-status-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  text-align: center;
+  min-height: 20px;
+  padding: 3px 12px;
+  background: rgba(30, 37, 53, 0.65);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  transition: all 0.25s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mimo-searching .mimo-status-label {
+  color: #4f8ef7;
+  border-color: rgba(79, 142, 247, 0.5);
+  background: rgba(79, 142, 247, 0.12);
+  box-shadow: 0 0 16px rgba(79, 142, 247, 0.3);
+}
+
+.mimo-thinking .mimo-status-label {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.mimo-happy .mimo-status-label {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.4);
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.mimo-error .mimo-status-label {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+/* Walking state — suppress float/breathe so RAF limb anim wins */
+.mimo-walking .mimo-svg,
+.mimo-container[class*="mimo-idle"].walking-active .mimo-svg,
+.mimo-container[class*="mimo-ready"].walking-active .mimo-svg {
+  animation: none !important;
+}
+.mimo-walking .mimo-body-group {
+  animation: none !important;
+}
+
+/* Body bob while walking (subtle) */
+@keyframes mimoWalkBob {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-3px); }
+}
+
+/* Accessibility: Prefers Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .mimo-wrapper {
+    transition: none !important;
+  }
+  .mimo-svg,
+  .mimo-body-group,
+  .mimo-antenna-ball,
+  .mimo-ground-glow {
+    animation: none !important;
+    transition: none !important;
+  }
+}
